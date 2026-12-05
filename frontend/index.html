@@ -2,14 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#163a2b" />
-    <meta name="description" content="Rollcall takes attendance by face at a shared kiosk. Walk up, blink, you're in. For offices and schools." />
-    <link rel="preconnect" href="https://face-recognition-attendance-system-i12q.onrender.com" crossorigin />
     <title>Rollcall · Face attendance for offices and schools</title>
+    <meta name="description" content="Rollcall takes attendance by face at a shared kiosk. Walk up, blink, you're in. Check-in and check-out for offices, morning roll call for schools, with heatmaps and reports for admins." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://face-recognition-attendance-system-jet.vercel.app/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <meta name="theme-color" content="#163a2b" />
+    <meta name="application-name" content="Rollcall" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Rollcall" />
+    <meta property="og:url" content="https://face-recognition-attendance-system-jet.vercel.app/" />
+    <meta property="og:title" content="Rollcall · Walk up. Blink. You're in." />
+    <meta property="og:description" content="Face attendance at a shared kiosk, for offices and schools. A blink proves it's a live person, not a photo." />
+    <meta property="og:image" content="https://face-recognition-attendance-system-jet.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Rollcall: Walk up. Blink. You're in. An IN stamp reading 08:52." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Rollcall · Walk up. Blink. You're in." />
+    <meta name="twitter:description" content="Face attendance at a shared kiosk, for offices and schools." />
+    <meta name="twitter:image" content="https://face-recognition-attendance-system-jet.vercel.app/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Rollcall",
+        "url": "https://face-recognition-attendance-system-jet.vercel.app/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web browser",
+        "description": "Face-recognition attendance at a shared kiosk with blink liveness. Office check-in and check-out, school morning roll call, dashboards, heatmaps and CSV reports.",
+        "image": "https://face-recognition-attendance-system-jet.vercel.app/og.png",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <link rel="preconnect" href="https://face-recognition-attendance-system-i12q.onrender.com" crossorigin />
   </head>
   <body>
+    <noscript>Rollcall needs JavaScript to run. Rollcall takes attendance by face at a shared kiosk for offices and schools.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

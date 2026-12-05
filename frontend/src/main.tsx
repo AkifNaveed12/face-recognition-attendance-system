@@ -1,6 +1,6 @@
-import { StrictMode, Suspense, lazy, type ReactNode } from "react";
+import { StrictMode, Suspense, lazy, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { Navigate, Outlet, RouterProvider, createBrowserRouter } from "react-router-dom";
+import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@fontsource-variable/archivo/standard.css"; // weight + width axes
 import "@fontsource-variable/jetbrains-mono";
@@ -42,7 +42,27 @@ function Gate({ need, children }: { need: "guest" | "active" | "admin" | "pendin
   return children;
 }
 
+const TITLES: Record<string, string> = {
+  "/": "Rollcall · Face attendance for offices and schools",
+  "/signin": "Sign in · Rollcall",
+  "/signup": "Create a workspace · Rollcall",
+  "/join": "Join a workspace · Rollcall",
+  "/kiosk": "Kiosk · Rollcall",
+};
+
+// SPA head: per-route title, and keep private screens out of search indexes
+function useHead() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = pathname.startsWith("/app/") ? pathname.split("/")[2] : "";
+    document.title = TITLES[pathname] ?? (page ? `${page[0].toUpperCase()}${page.slice(1)} · Rollcall` : "Not found · Rollcall");
+    const robots = document.querySelector('meta[name="robots"]');
+    robots?.setAttribute("content", TITLES[pathname] && pathname !== "/kiosk" ? "index, follow" : "noindex, nofollow");
+  }, [pathname]);
+}
+
 function Root() {
+  useHead();
   return (
     <AuthProvider>
       <Suspense fallback={<Spinner />}>

@@ -1,0 +1,20 @@
+# Rollcall
+
+> Rollcall is a face-recognition attendance system for offices and schools. People check in at a shared kiosk (any laptop or tablet with a camera) by looking at the camera and blinking; the blink is a liveness check so a photo can't be used.
+
+## How it works
+- An admin creates a workspace and chooses a sector: Office (check-in and check-out, hours on site) or School (one morning check-in: present, late or absent).
+- People are added by the admin or join with an invite code; an admin approves them and enrolls each face from one photo.
+- Faces are stored as 128-number embeddings, not photos. Enrollment photos are discarded.
+- Admins get an overview dashboard (today, trend, arrival times, weekday pattern, departments, who needs attention), a daily register with manual corrections, per-department heatmaps, reports with CSV export, and settings for hours, grace period, working days and match strictness.
+- Each person has an attendance card with a year heatmap, streak, usual arrival time and average hours.
+
+## Pages
+- [Home](https://face-recognition-attendance-system-jet.vercel.app/): what Rollcall is, office vs school, setup steps
+- [Create a workspace](https://face-recognition-attendance-system-jet.vercel.app/signup)
+- [Sign in](https://face-recognition-attendance-system-jet.vercel.app/signin)
+- [Join with an invite code](https://face-recognition-attendance-system-jet.vercel.app/join)
+
+## Notes
+- Signed-in pages (/app/*) and the kiosk (/kiosk) are private and not meant for indexing.
+- Free to set up; runs in the browser.

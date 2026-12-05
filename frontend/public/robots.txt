@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /kiosk
+
+Sitemap: https://face-recognition-attendance-system-jet.vercel.app/sitemap.xml
