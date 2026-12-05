@@ -50,3 +50,10 @@ attendance_service/students_cache.pkl
 # OS
 .DS_Store
 Thumbs.db
+
+# Face models (downloaded at build: python -m backend_api.face)
+backend_api/models_onnx/
+.impeccable/questions/
+.impeccable/review/
+.vercel
+.env*.local
