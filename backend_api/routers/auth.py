@@ -1,151 +1,152 @@
+import secrets
+from zoneinfo import available_timezones
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import OAuth2PasswordBearer
-from passlib.context import CryptContext
-from jose import jwt, JWTError, ExpiredSignatureError
-from datetime import datetime, timedelta
-from fastapi.security import OAuth2PasswordRequestForm
-from fastapi import status
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..db import Department, Organization, User, get_db, now_utc
+from ..security import current_user, hash_password, rate_limit, user_token, verify_password
+from ..serialize import org_out, user_out
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+Password = Field(min_length=8, max_length=128)
+_TIMEZONES = available_timezones()
 
 
-import os
-from dotenv import load_dotenv
+def new_join_code() -> str:
+    return secrets.token_hex(4).upper()
 
-load_dotenv()  # loads .env from project root (ignored by git)
 
-router = APIRouter(prefix="/auth", tags=["Auth"])
+def _email_taken(db: Session, email: str) -> bool:
+    return db.scalar(select(User.id).where(func.lower(User.email) == email.lower())) is not None
 
-# AUTH-T3: Secret loaded from environment variable, not hardcoded
-_raw_secret = os.getenv("JWT_SECRET_KEY")
-if not _raw_secret:
-    import warnings
-    warnings.warn(
-        "[SECURITY] JWT_SECRET_KEY not set in environment. "
-        "Set it in your .env file before deploying.",
-        stacklevel=2,
-    )
-    _raw_secret = "insecure-default-change-me"
 
-SECRET_KEY = _raw_secret
-ALGORITHM = "HS256"
-
-from backend.database import get_connection
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
-
-def verify_password(plain, hashed):
-    return pwd_context.verify(plain, hashed)
-
-def create_token(student_id: str):
-    payload = {
-        "sub": student_id,
-        "role": "admin" if student_id == "admin" else "student",
-        "exp": datetime.utcnow() + timedelta(hours=8)
+def _session(db: Session, user: User) -> dict:
+    org = db.get(Organization, user.org_id)
+    dept = db.get(Department, user.department_id) if user.department_id else None
+    return {
+        "token": user_token(user),
+        "user": user_out(user, {dept.id: dept.name} if dept else None),
+        "org": org_out(org, admin=user.is_admin),
     }
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+class SignupIn(BaseModel):
+    org_name: str = Field(min_length=2, max_length=120)
+    sector: str = Field(pattern="^(office|school)$")
+    timezone: str = "UTC"
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Password
+
+    @field_validator("timezone")
+    @classmethod
+    def known_tz(cls, v: str) -> str:
+        return v if v in _TIMEZONES else "UTC"
+
+
+@router.post("/signup")
+def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(request, limit=5)
+    if _email_taken(db, body.email):
+        raise HTTPException(409, "An account with this email already exists")
+    org = Organization(name=body.org_name.strip(), sector=body.sector, timezone=body.timezone, join_code=new_join_code())
+    db.add(org)
+    db.flush()
+    owner = User(org_id=org.id, email=body.email.lower(), name=body.name.strip(), role="owner",
+                 status="active", password_hash=hash_password(body.password), last_login_at=now_utc())
+    db.add(owner)
+    db.commit()
+    return _session(db, owner)
+
+
+@router.get("/join/{code}")
+def join_info(code: str, request: Request, db: Session = Depends(get_db)):
+    rate_limit(request, limit=20)
+    org = db.scalar(select(Organization).where(Organization.join_code == code.strip().upper()))
+    if not org:
+        raise HTTPException(404, "That invite code doesn't match any workspace")
+    depts = db.scalars(select(Department).where(Department.org_id == org.id).order_by(Department.name))
+    return {"org_name": org.name, "sector": org.sector, "departments": [{"id": d.id, "name": d.name} for d in depts]}
+
+
+class JoinIn(BaseModel):
+    join_code: str
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Password
+    member_code: str | None = Field(default=None, max_length=40)
+    department_id: int | None = None
+
+
+@router.post("/join")
+def join(body: JoinIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(request, limit=5)
+    org = db.scalar(select(Organization).where(Organization.join_code == body.join_code.strip().upper()))
+    if not org:
+        raise HTTPException(404, "That invite code doesn't match any workspace")
+    if _email_taken(db, body.email):
+        raise HTTPException(409, "An account with this email already exists")
+    dept_id = body.department_id
+    if dept_id and not db.scalar(select(Department.id).where(Department.id == dept_id, Department.org_id == org.id)):
+        dept_id = None
+    user = User(org_id=org.id, email=body.email.lower(), name=body.name.strip(), member_code=body.member_code or None,
+                department_id=dept_id, role="member", status="pending", password_hash=hash_password(body.password),
+                last_login_at=now_utc())
+    db.add(user)
+    db.commit()
+    return _session(db, user)
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
 
 @router.post("/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends()):
-    student_id = form_data.username
-    password = form_data.password
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(request, limit=10)
+    user = db.scalar(select(User).where(func.lower(User.email) == body.email.strip().lower()))
+    if not user or not verify_password(body.password, user.password_hash):
+        raise HTTPException(401, "Email or password is incorrect")
+    if user.status == "disabled":
+        raise HTTPException(403, "This account has been disabled by an admin")
+    user.last_login_at = now_utc()
+    db.commit()
+    return _session(db, user)
 
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT password FROM students WHERE student_id = ?", (student_id,))
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
-        )
-
-    if not verify_password(password, row[0]):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
-        )
-
-    return {
-        "access_token": create_token(student_id),
-        "token_type": "bearer"
-    }
-
-@router.post("/register")
-def register(student_id: str, name: str, department: str, password: str):
-    conn = get_connection()
-    cursor = conn.cursor()
-    
-    # Check if user already exists
-    cursor.execute("SELECT 1 FROM students WHERE student_id = ?", (student_id,))
-    if cursor.fetchone():
-        conn.close()
-        raise HTTPException(status_code=400, detail="Student ID already registered")
-
-    cursor.execute(
-        "INSERT INTO students (student_id, name, department, password) VALUES (?, ?, ?, ?)",
-        (student_id, name, department, pwd_context.hash(password))
-    )
-    conn.commit()
-    conn.close()
-    return {"message": "User registered successfully"}
-
-def get_current_user(request: Request):
-    # 1. Check for X-API-KEY authentication (Task Group 4)
-    api_key = request.headers.get("X-API-KEY")
-    if api_key:
-        expected_key = os.getenv("SERVICE_API_KEY") or "dev-service-api-key"
-        if api_key == expected_key:
-            return {"student_id": "service_client", "role": "admin"}
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid API Key"
-            )
-
-    # 2. Check for standard JWT token authentication
-    authorization: str = request.headers.get("Authorization")
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    token = authorization.split(" ")[1]
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        student_id: str = payload.get("sub")
-        if student_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token: missing subject",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        role: str = payload.get("role", "student")
-        return {"student_id": student_id, "role": role}
-    except ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-def require_admin(user: dict = Depends(get_current_user)):
-    if user.get("role") != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Admin access required"
-        )
-    return user
 
 @router.get("/me")
-def me(user: dict = Depends(get_current_user)):
-    return {"student_id": user["student_id"], "role": user["role"]}
+def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _session(db, user)
+    s.pop("token")
+    return s
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+@router.patch("/me")
+def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.name = body.name.strip()
+    db.commit()
+    return me(user, db)
+
+
+class PasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Password
+
+
+@router.post("/password")
+def change_password(body: PasswordIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rate_limit(request, limit=5)
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
+    user.password_hash = hash_password(body.new_password)
+    db.commit()
+    return {"ok": True}

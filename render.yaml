@@ -1,21 +1,19 @@
-# Render Blueprint — Infrastructure as Code
-# https://render.com/docs/blueprint-spec
+# Render Blueprint. DATABASE_URL (Neon) is set in the dashboard, never committed.
 services:
   - type: web
-    name: face-attendance-backend
+    name: face-recognition-attendance-system
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements-backend.txt
-    startCommand: uvicorn backend_api.main:app --host 0.0.0.0 --port $PORT
+    region: singapore
+    buildCommand: pip install -r requirements-backend.txt && python -m backend_api.face
+    startCommand: uvicorn backend_api.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
     healthCheckPath: /health
     envVars:
-      - key: PYTHONPATH
-        value: .
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: JWT_SECRET_KEY
         generateValue: true
-      - key: SERVICE_API_KEY
-        generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: FRONTEND_URL
         value: https://face-recognition-attendance-system-jet.vercel.app
