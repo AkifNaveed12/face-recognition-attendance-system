@@ -19,5 +19,7 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    // HMR-only advice; hooks/helpers co-located with components on purpose
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 ])

@@ -1,182 +1,58 @@
-# 🧑‍🎓 Face Recognition Attendance Management System
+# Rollcall
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+Rollcall takes attendance by face at a shared kiosk by the door. People walk up and blink: the blink proves a live person is there, and then the server matches the face. They're stamped in.
 
-A state-of-the-art **Full-Stack Attendance Management System** leveraging **Facial Recognition** and **Liveness Detection** to automate student check-ins. Built with a high-performance FastAPI backend and a sleek, responsive React 19 + TypeScript dashboard.
+It has two kinds of workspace:
 
----
+- **Office:** check-in on arrival and check-out on leaving, with hours on site.
+- **School:** one morning check-in that is marked present, late or absent.
 
-## 🌟 Key Features
+Live app: https://face-recognition-attendance-system-jet.vercel.app  ·  API: https://face-recognition-attendance-system-i12q.onrender.com
 
-### 👨‍🏫 Admin Portal
-*   **Real-time Dashboard**: Monitor student attendance with dynamic charts and live statistics.
-*   **Student Management**: Add, update, and manage student profiles with face registration.
-*   **History & Reports**: View detailed historical attendance logs and export reports to **CSV**.
-*   **Today's View**: Instantly see who is present or absent for the current day.
+## What's in it
 
-### 👨‍🎓 Student Portal
-*   **Attendance Statistics**: Students can track their overall attendance percentage and history.
-*   **Personal Dashboard**: A simplified, secure view for students to monitor their consistency.
+- **Workspaces (multi-tenant):** sign up to create a workspace. People join with an invite code, and an admin approves them. Roles are owner, admin and member.
+- **Kiosk:** an admin starts a kiosk on any laptop or tablet. It gets its own revocable token and can't reach admin pages. Liveness (a blink) runs in the browser with MediaPipe. Matching runs on the API with OpenCV YuNet + SFace (ONNX, about 40 MB of RAM).
+- **Admin:**
+  - an overview with today, the trend, arrival times, weekdays, departments, and who needs attention;
+  - the day register with manual marks;
+  - people CRUD with face enrollment;
+  - department heatmaps;
+  - reports with CSV export;
+  - settings for hours, grace period, working days, match strictness, the invite code and kiosk sign-out.
+- **Members:** a personal attendance card with a GitHub-style year heatmap, a streak, usual arrival time and hours; plus account settings.
+- **Privacy:** faces are stored as 128-number embeddings. Enrollment photos are never saved.
 
-### 📷 Smart Attendance Service
-*   **MTCNN & FaceNet**: High-accuracy face detection and embedding extraction using PyTorch.
-*   **Liveness Detection**: Integrated **blink detection** to prevent spoofing attacks (photos/videos).
-*   **Automatic Sync**: Seamlessly marks attendance via API calls once a match is confirmed.
+## Stack
 
----
+| Part | Tech | Hosting |
+|---|---|---|
+| Web | React 19, Vite, Tailwind v4, TanStack Query, Recharts, MediaPipe Tasks | Vercel |
+| API | FastAPI, SQLAlchemy 2, OpenCV DNN (YuNet + SFace), JWT | Render (free) |
+| Database | Postgres | Neon |
 
-## 🏗️ Architecture
-
-```text
-┌─────────────────────────────┐         ┌─────────────────────────────┐
-│      React Frontend         │         │      FastAPI Backend        │
-│  - Admin/Student Dashboards │ ◄─────► │  - JWT Authentication Guard │
-│  - CSV Exports & Recharts   │         │  - SQLite parameterization  │
-└─────────────────────────────┘         └──────────────┬──────────────┘
-                                                       │
-                                                       ▼
-┌─────────────────────────────┐         ┌─────────────────────────────┐
-│    Local Camera Service     │         │       SQLite Database       │
-│  - Webcam Face Detection    │ ◄─────► │  - 'students' & 'attendance'│
-│  - Blink Liveness check     │         │    tables with constraints  │
-└─────────────────────────────┘         └─────────────────────────────┘
-```
-
----
-
-## 🛠️ Tech Stack
-
-### 💻 Frontend
-*   **Framework**: React 19 (TypeScript)
-*   **Build Tool**: Vite
-*   **Styling**: Tailwind CSS
-*   **Visualization**: Recharts (React 19 compatible v3)
-*   **Networking**: Axios & React Router 7
-
-### ⚙️ Backend API
-*   **Framework**: FastAPI (Python 3.10+)
-*   **Auth**: JWT (OAuth2) with Password Hashing (passlib/bcrypt)
-*   **Database**: SQLite with parameterized queries.
-
-### 🧠 AI / Service Layer
-*   **Detection**: MTCNN (Multi-task Cascaded Convolutional Networks)
-*   **Embeddings**: InceptionResnetV1 (Pre-trained on VGGFace2)
-*   **Distance**: Cosine Similarity matching.
-
----
-
-## 📂 Project Structure
-
-```text
-face-recognition-attendance-system/
-├── backend_api/          # FastAPI main application & routers
-│   ├── routers/          # auth, students, and attendance endpoints
-│   └── main.py           # Application entry point
-├── frontend/             # React dashboard source code
-│   ├── src/              # Pages, components, services, and utils
-│   └── vercel.json       # SPA client-side routing config
-├── attendance_service/   # Real-time camera recognition & liveness logic
-├── backend/              # Database scripts and management helpers
-├── database/             # SQLite storage & database connection helpers
-├── docs/                 # Documentation (Roadmap, Deployment Guide, etc.)
-├── scratch/              # Integration and unit testing scripts
-└── requirements.txt      # Pinned python dependency configurations
-```
-
----
-
-## 🚀 Local Setup & Installation
-
-### 1️⃣ Backend API Setup
-Navigate to the root directory and set up the Python environment:
-```bash
-# Create and activate virtual environment
-python -m venv venv
-venv\Scripts\activate  # Windows
-# OR: source venv/bin/activate  # Linux/macOS
-
-# Install pinned dependencies
-pip install -r requirements.txt
-
-# Initialize the database
-python backend/init_db.py
-
-# Create a local .env file in root directory:
-# JWT_SECRET_KEY=generate_your_64_character_hex_string
-
-# Start the API server
-python -m uvicorn backend_api.main:app --host 0.0.0.0 --port 8000 --reload
-```
-*API runs at: `http://localhost:8000`*
-
-### 2️⃣ Frontend Dashboard Setup
-```bash
-cd frontend
-npm install
-npm run dev
-```
-*Frontend runs at: `http://localhost:5173`*
-
-### 3️⃣ Attendance Camera Service
-The camera service runs locally (e.g. at the classroom entrance) and communicates with the API.
-```bash
-# In root directory with active venv:
-python attendance_service/main.py
-```
-
----
-
-## 🔑 REST API Endpoints & Authorization
-
-All secure endpoints utilize **JWT Bearer Authentication**.
-
-| Method | Endpoint | Access Level | Description |
-| :--- | :--- | :--- | :--- |
-| **POST** | `/auth/login` | Public | Logs in a student/admin and returns JWT access token. |
-| **POST** | `/auth/register` | Admin Only | Registers standard users. |
-| **GET** | `/auth/me` | Authenticated | Decodes token to return authenticated user status. |
-| **POST** | `/students/register` | Admin Only | Registers a student profile along with face image multipart data. |
-| **GET** | `/students/all` | Admin Only | Returns details of all registered students. |
-| **GET** | `/students/{student_id}/embedding` | Admin Only | Extracts raw serialized facial vector for the student. |
-| **GET** | `/attendance/today` | Admin Only | List of all attendance entries logged for the current calendar date. |
-| **GET** | `/attendance/history` | Admin Only | Complete archive of historical attendance entries. |
-| **GET** | `/attendance/student/{id}/records` | Student / Admin | Fetches attendance logs filtered to a specific student ID. |
-| **POST** | `/attendance/mark` | Authenticated | Marks attendance for a student (called by the local webcam service). |
-
----
-
-## 🛠️ Edge-Case Exception Handling & Robustness
-
-1. **Duplicate Registrations**: The backend catches `sqlite3.IntegrityError` raised by duplicate `student_id` database entries, returning a clean `400 Bad Request` instead of crashing.
-2. **Session Expiry Handling**: An Axios interceptor checks all client requests. If the API returns a `401 Unauthorized` (indicating the JWT token expired), the frontend automatically clears local storage and redirects the user to `/login?expired=true` showing a friendly banner.
-3. **Pydantic Validation**: All endpoints enforce strict data typing using Pydantic models. Malformed parameters return standard `422 Unprocessable Entity` structures.
-
-
-
-## 🧪 Automated Testing
-
-We maintain a thorough test suite. To execute automated verification, run:
+## Run locally
 
 ```bash
-# Run route protection tests
-python C:\Users\Admin\.gemini\antigravity\brain\248d2cbe-2c9f-43bd-86c8-ab15d4d151cf\scratch\test_route_protection.py
+# API (SQLite by default; set DATABASE_URL for Postgres)
+pip install -r requirements-backend.txt
+python -m backend_api.face          # downloads the two ONNX models once
+uvicorn backend_api.main:app --reload
 
-# Run integration and database edge case tests
-python scratch/test_integration_and_edge_cases.py
+# Web
+cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
----
+Copy `.env.example` to `.env` to set `DATABASE_URL`, `JWT_SECRET_KEY` and `FRONTEND_URL`. Tests: `pytest tests`.
 
-## 👨‍💻 Author
-**Akif Naveed**
-*Software Engineering Student | AI Enthusiast*
-- [LinkedIn](https://www.linkedin.com/in/akif-naveed/)
-- [GitHub](https://github.com/AkifNaveed12)
-- [Portfolio](https://portfolio-muhammad-akif-naveed.vercel.app/)
+## Deploy
 
----
-*Maintained collaboratively for academic and enhancement purposes.*
+- **API:** `render.yaml` builds with `pip install -r requirements-backend.txt && python -m backend_api.face`. Set `DATABASE_URL` (Neon) and `FRONTEND_URL` in Render; `JWT_SECRET_KEY` is generated.
+- **Web:** Vercel with root `frontend/`. `VITE_API_URL` comes from `frontend/.env.production`.
+
+## Known limits
+
+- The free Render tier sleeps after 15 idle minutes. The web app shows a "waking up" notice, and an open kiosk pings the API every 8 minutes to keep it awake.
+- Liveness runs on the kiosk device, so the server trusts the kiosk token. Revoke a lost kiosk from Settings.
+- The database schema is created with `create_all` and there are no migrations yet. Add Alembic before changing columns.
+- The rate limiting is in-memory and per instance.
